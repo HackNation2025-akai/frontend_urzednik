@@ -1,0 +1,26 @@
+.alert {
+  border-radius: var(--radius-lg);
+  padding: 0.75rem 1rem;
+  border: 1px solid transparent;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.alert--info {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.alert--error {
+  background: #fef2f2;
+  border-color: #fecdd3;
+  color: var(--danger);
+}
+
+.alert--success {
+  background: #ecfdf3;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+

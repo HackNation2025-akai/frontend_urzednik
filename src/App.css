@@ -1,0 +1,5 @@
+:root {
+  background: var(--surface-page);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: var(--ink-900);
+}
