@@ -32,6 +32,7 @@ type OcrDocState = {
   file: File | null
   pdfUrl: string | null
   loading: boolean
+  progress: number
   error: string | null
   rawJson: string
   formEntries: [string, string][]
@@ -64,6 +65,7 @@ const emptyDocState: OcrDocState = {
   file: null,
   pdfUrl: null,
   loading: false,
+  progress: 0,
   error: null,
   rawJson: '',
   formEntries: [],
@@ -93,6 +95,51 @@ function safeStringify(value: unknown): string {
   } catch {
     return String(value)
   }
+}
+
+// Lekka randomizacja danych przykładowych (symuluje różne przypadki z serwera)
+function mutateExample(example: any): any {
+  if (!example || typeof example !== 'object') return example
+  const copy = Array.isArray(example) ? [...example] : { ...example }
+
+  const bumpString = (val: any) => {
+    if (typeof val !== 'string') return val
+    const suffix = Math.floor(Math.random() * 90 + 10) // 10-99
+    return `${val} ${suffix}`
+  }
+
+  const bumpNumberLike = (val: any) => {
+    if (typeof val === 'number') return val + Math.floor(Math.random() * 3)
+    if (typeof val === 'string' && /^\d{5,}$/.test(val)) {
+      const n = Number(val)
+      if (!Number.isNaN(n)) return String(n + Math.floor(Math.random() * 3))
+    }
+    return val
+  }
+
+  const mutateNode = (node: any) => {
+    if (Array.isArray(node)) return node.map(mutateNode)
+    if (node && typeof node === 'object') {
+      const out: any = {}
+      for (const [k, v] of Object.entries(node)) {
+        if (typeof v === 'string') {
+          if (k.toLowerCase().includes('adres') || k.toLowerCase().includes('nazwa') || k.toLowerCase().includes('imie')) {
+            out[k] = bumpString(v)
+          } else if (k.toLowerCase().includes('pesel') || k.toLowerCase().includes('nip') || k.toLowerCase().includes('regon')) {
+            out[k] = bumpNumberLike(v)
+          } else {
+            out[k] = v
+          }
+        } else {
+          out[k] = mutateNode(v)
+        }
+      }
+      return out
+    }
+    return node
+  }
+
+  return mutateNode(copy)
 }
 
 export const useOcrStore = create<OcrState & OcrActions>((set, get) => ({
@@ -129,6 +176,7 @@ export const useOcrStore = create<OcrState & OcrActions>((set, get) => ({
             hasData,
             viewMode: file ? 'pdf' : state.docs[kind].viewMode,
             error: null,
+            progress: 0,
           },
         },
       }
@@ -149,31 +197,50 @@ export const useOcrStore = create<OcrState & OcrActions>((set, get) => ({
     set((s) => ({
       docs: {
         ...s.docs,
-        [kind]: { ...s.docs[kind], loading: true, error: null },
+          [kind]: { ...s.docs[kind], loading: true, progress: 10, error: null, viewMode: 'pdf' },
       },
     }))
     try {
-      const data = await ocrApi.send({ endpoint: endpointMap[kind], file })
-      const docUpdate = buildDocStateFromResult(data.result, get().docs[kind].pdfUrl)
+      // Mock: pobierz przykład i lekko zrandomizuj, po czym symuluj postęp
+      const data = await ocrApi.fetchExample(kind)
+      const randomized = data?.example ? mutateExample(data.example) : null
+
+      await new Promise<void>((resolve) => {
+        const steps = [30, 55, 75, 100]
+        steps.forEach((p, idx) => {
+          setTimeout(() => {
+            set((s) => ({
+              docs: {
+                ...s.docs,
+                [kind]: { ...s.docs[kind], progress: p },
+              },
+            }))
+            if (idx === steps.length - 1) resolve()
+          }, 250 + idx * 250)
+        })
+      })
+
+      const docUpdate = randomized ? buildDocStateFromResult(randomized, get().docs[kind].pdfUrl) : {}
       set((s) => ({
         docs: {
           ...s.docs,
           [kind]: {
             ...s.docs[kind],
             ...docUpdate,
-            ocrData: data,
+            ocrData: data ?? null,
             loading: false,
-            error: null,
+            error: randomized ? null : 'Brak danych z serwera',
+            viewMode: 'form',
+            progress: 100,
           },
         },
       }))
-      console.info('OCR response', data)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Nieznany błąd'
       set((s) => ({
         docs: {
           ...s.docs,
-          [kind]: { ...s.docs[kind], loading: false, error: message },
+          [kind]: { ...s.docs[kind], loading: false, error: message, progress: 0 },
         },
       }))
       console.error('OCR error', err)
@@ -219,7 +286,8 @@ export const useOcrStore = create<OcrState & OcrActions>((set, get) => ({
         }))
         return
       }
-      const docUpdate = buildDocStateFromResult(data.example, get().docs[kind].pdfUrl)
+      const randomized = mutateExample(data.example)
+      const docUpdate = buildDocStateFromResult(randomized, get().docs[kind].pdfUrl)
       set((s) => ({
         docs: {
           ...s.docs,

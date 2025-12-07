@@ -20,6 +20,7 @@ type Props = {
   onClear: () => void
   pdfUrl: string | null
   loading: boolean
+  progress?: number
   error: string | null
   hasData: boolean
   highlightedPaths?: string[]
@@ -50,6 +51,7 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
     onClear,
     pdfUrl,
     loading,
+    progress = 0,
     error,
     hasData,
     highlightedPaths = [],
@@ -116,6 +118,11 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
       )}
 
       {loading && <Alert variant="info">Trwa przetwarzanie…</Alert>}
+      {loading && progress > 0 ? (
+        <div className="progress">
+          <div className="progress-bar" style={{ width: `${Math.min(progress, 100)}%` }} />
+        </div>
+      ) : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
 
       {viewMode === 'json' ? (

@@ -289,6 +289,7 @@ export function Home() {
               onClear={() => clearAll('ewyp')}
               pdfUrl={ewyp.pdfUrl}
               loading={ewyp.loading}
+          progress={ewyp.progress}
               error={ewyp.error}
               hasData={ewyp.hasData}
               highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
@@ -320,6 +321,7 @@ export function Home() {
                 onClear={() => clearAll('wyjasnienie')}
                 pdfUrl={wyjasnienie.pdfUrl}
                 loading={wyjasnienie.loading}
+          progress={wyjasnienie.progress}
                 error={wyjasnienie.error}
                 hasData={wyjasnienie.hasData}
                 highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
