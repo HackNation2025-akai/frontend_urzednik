@@ -15,6 +15,15 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    "baseUrl": "src",
+    "paths": {
+      "@api/*": ["api/*"],
+      "@stores/*": ["stores/*"],
+      "@features/*": ["features/*"],
+      "@components/*": ["components/*"],
+      "@types/*": ["types/*"],
+      "@lib/*": ["lib/*"]
+    },
 
     /* Linting */
     "strict": true,

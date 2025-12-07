@@ -1,63 +1,289 @@
 import './Home.css'
-import { OcrPanel } from '../features/ocr/components/OcrPanel'
-import { ComparePanel } from '../features/ocr/components/ComparePanel'
-import { useOcrState } from '../features/ocr/hooks/useOcr'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { shallow } from 'zustand/shallow'
+import { OcrPanel } from '@features/ocr/components/OcrPanel'
+import { ConnectionLines } from '@features/ocr/components/ConnectionLines'
+import { useOcrStore } from '@stores/ocr'
+import { useCompareStore } from '@stores/compare'
+import { useSimilarityStore } from '@stores/similarity'
+import { useUiStore } from '@stores/ui'
 
 export function Home() {
-  const ewyp = useOcrState({ endpoint: 'ocr/ewyp', demoKind: 'ewyp' })
-  const wyjasnienie = useOcrState({ endpoint: 'ocr/wyjasnienie', demoKind: 'wyjasnienie' })
+  const ewyp = useOcrStore((s) => s.docs.ewyp, shallow)
+  const wyjasnienie = useOcrStore((s) => s.docs.wyjasnienie, shallow)
+  const handlePdfChange = useOcrStore((s) => s.handlePdfChange)
+  const handleOcr = useOcrStore((s) => s.handleOcr)
+  const handleJsonUpload = useOcrStore((s) => s.handleJsonUpload)
+  const loadServerExample = useOcrStore((s) => s.loadServerExample)
+  const updateField = useOcrStore((s) => s.updateField)
+  const clearAll = useOcrStore((s) => s.clearAll)
+  const setViewMode = useOcrStore((s) => s.setViewMode)
+
+  const compareResult = useCompareStore((s) => s.result)
+  const compareHighlight = useCompareStore((s) => s.highlightedPaths)
+
+  const similarityMappings = useSimilarityStore((s) => s.mappings)
+  const similarityLoad = useSimilarityStore((s) => s.load)
+
+  const globalView = useUiStore((s) => s.globalView)
+  const setGlobalView = useUiStore((s) => s.setGlobalView)
+  const hoveredPath = useUiStore((s) => s.hoveredPath)
+  const setHoveredPath = useUiStore((s) => s.setHoveredPath)
+  const compareMode = useUiStore((s) => s.compareMode)
+  const setCompareMode = useUiStore((s) => s.setCompareMode)
+  const showDifferences = useUiStore((s) => s.showDifferences)
+  const showCommon = useUiStore((s) => s.showCommon)
+  const showInteractive = useUiStore((s) => s.showInteractive)
+  const toggleDifferences = useUiStore((s) => s.toggleDifferences)
+  const toggleCommon = useUiStore((s) => s.toggleCommon)
+  const toggleInteractive = useUiStore((s) => s.toggleInteractive)
+
   const showCompare = ewyp.hasData && wyjasnienie.hasData
+  const canCompare = Boolean(ewyp.structuredResult && wyjasnienie.structuredResult)
+
+  const diffPaths = useMemo(() => {
+    // Najpierw z API compare
+    const apiDiff = compareResult?.comparisons?.flatMap((c) => c.sciezki_roznice ?? []) ?? []
+    if (apiDiff.length) return new Set<string>(apiDiff)
+    // Fallback: z similarity mappings (nie-exact)
+    const simDiff = similarityMappings
+      .filter((m) => m.match_type !== 'exact')
+      .flatMap((m) => [m.ewyp_path, m.wyjasnienie_path])
+    return new Set<string>(simDiff)
+  }, [compareResult?.comparisons, similarityMappings])
+
+  const commonPaths = useMemo(() => {
+    // Najpierw z API compare
+    if (compareResult?.comparisons) {
+      const ok = compareResult.comparisons.filter((c) => c.status === 'ZGODNE')
+      const apiCommon = ok.flatMap((c) => [...(c.sciezki_ewyp || []), ...(c.sciezki_wyjasnienie || [])])
+      if (apiCommon.length) return new Set<string>(apiCommon)
+    }
+    // Fallback: z similarity mappings exact
+    const simCommon = similarityMappings
+      .filter((m) => m.match_type === 'exact')
+      .flatMap((m) => [m.ewyp_path, m.wyjasnienie_path])
+    return new Set<string>(simCommon)
+  }, [compareResult, similarityMappings])
+
+  const activeMapping = useMemo(() => {
+    if (!hoveredPath) return null
+    return similarityMappings.find(
+      (m) => m.ewyp_path === hoveredPath || m.wyjasnienie_path === hoveredPath,
+    ) ?? null
+  }, [hoveredPath, similarityMappings])
+
+  const highlightedPaths = useMemo(() => {
+    const set = new Set<string>()
+    if (showDifferences) {
+      diffPaths.forEach((p) => set.add(p))
+    }
+    if (showCommon) {
+      commonPaths.forEach((p) => set.add(p))
+    }
+    if (showInteractive && activeMapping) {
+      set.add(activeMapping.ewyp_path)
+      set.add(activeMapping.wyjasnienie_path)
+    }
+    return Array.from(set)
+  }, [showDifferences, showCommon, showInteractive, activeMapping, diffPaths, commonPaths])
+
+  // Jedyny log: struktura skojarzeń pól (lewe -> prawe)
+  useEffect(() => {
+    if (!similarityMappings.length) return
+    console.table(
+      similarityMappings.map((m) => ({
+        ewyp: m.ewyp_path,
+        wyjasnienie: m.wyjasnienie_path,
+        match: m.match_type,
+        score: m.similarity_score,
+      })),
+    )
+  }, [similarityMappings])
+
+  const pdfAvailable = Boolean(ewyp.pdfUrl && wyjasnienie.pdfUrl)
+
+  const handleGlobalViewChange = (mode: 'form' | 'json' | 'pdf') => {
+    if (mode === 'pdf' && !pdfAvailable) return
+    setGlobalView(mode)
+    setViewMode('ewyp', mode)
+    setViewMode('wyjasnienie', mode)
+    if (mode !== 'form') {
+      setCompareMode('json')
+    }
+    if (mode === 'form' && compareMode !== 'ai') {
+      setCompareMode('ai')
+    }
+  }
+
+  useEffect(() => {
+    if (canCompare) {
+      similarityLoad({
+        ewyp: ewyp.structuredResult ?? ewyp.ocrData?.result,
+        wyjasnienie: wyjasnienie.structuredResult ?? wyjasnienie.ocrData?.result,
+      })
+    }
+  }, [canCompare, ewyp.structuredResult, ewyp.ocrData, wyjasnienie.structuredResult, wyjasnienie.ocrData, similarityLoad])
+
+  const [rightPanelHover, setRightPanelHover] = useState(false)
+
+  useEffect(() => {
+    if (!showInteractive) return
+    if (globalView !== 'form') return
+    if (rightPanelHover) return
+    if (!hoveredPath) return
+    const container = rightPanelRef.current
+    if (!container) return
+    const target = container.querySelector<HTMLElement>(`[data-field-path="${CSS.escape(hoveredPath)}"]`)
+    if (!target) return
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [showInteractive, globalView, hoveredPath, rightPanelHover])
+
+  const containerRef = useRef<HTMLDivElement>(null)
+  const leftPanelRef = useRef<HTMLElement | null>(null)
+  const rightPanelRef = useRef<HTMLElement | null>(null)
 
   return (
-    <div className={`home ${showCompare ? 'three-panel' : 'two-panel'}`}>
-      <OcrPanel
-        title="EWYP"
-        description={ewyp.hasData ? "Wgraj PDF lub użyj danych demo (schemat EWYP)" : undefined}
-        viewMode={ewyp.viewMode}
-        onViewModeChange={ewyp.setViewMode}
-        rawJson={ewyp.rawJson}
-        formEntries={ewyp.formEntries}
-        onFieldChange={ewyp.updateField}
-        onJsonUpload={ewyp.handleJsonUpload}
-        onPdfChange={ewyp.handlePdfChange}
-        onRunOcr={ewyp.handleOcr}
-        onLoadDemo={() => ewyp.loadServerExample()}
-        onClear={ewyp.clearAll}
-        pdfUrl={ewyp.pdfUrl}
-        loading={ewyp.loading}
-        error={ewyp.error}
-        hasData={ewyp.hasData}
-      />
+    <div className="home-shell" ref={containerRef}>
+      <div className="home-topbar card">
+        <div className="topbar-content">
+          <div className="global-view-toggle">
+            <span className="label">Widok danych:</span>
+            <div className="segmented">
+              <button
+                type="button"
+                className={`segment ${globalView === 'form' ? 'active' : ''}`}
+                onClick={() => handleGlobalViewChange('form')}
+              >
+                Formularz
+              </button>
+              <button
+                type="button"
+                className={`segment ${globalView === 'json' ? 'active' : ''}`}
+                onClick={() => handleGlobalViewChange('json')}
+              >
+                JSON
+              </button>
+              <button
+                type="button"
+                className={`segment ${globalView === 'pdf' ? 'active' : ''}`}
+                onClick={() => handleGlobalViewChange('pdf')}
+                disabled={!pdfAvailable}
+                title={pdfAvailable ? undefined : 'Brak PDF w jednym z paneli'}
+              >
+                PDF
+              </button>
+            </div>
+          </div>
 
-      {showCompare && (
-        <ComparePanel
-          leftTitle="EWYP"
-          rightTitle="Wyjaśnienie"
-          leftFields={ewyp.formEntries.length}
-          rightFields={wyjasnienie.formEntries.length}
-          onFocusLeft={() => ewyp.setViewMode('form')}
-          onFocusRight={() => wyjasnienie.setViewMode('form')}
+          <div className="global-view-toggle">
+            <span className="label">Podświetlenie:</span>
+            <div className="toggle">
+              <button
+                type="button"
+                className={`toggle-btn ${showDifferences ? 'active' : ''}`}
+                onClick={toggleDifferences}
+              >
+                Różnice
+              </button>
+              <button
+                type="button"
+                className={`toggle-btn ${showCommon ? 'active' : ''}`}
+                onClick={toggleCommon}
+              >
+                Wspólne
+              </button>
+              <button
+                type="button"
+                className={`toggle-btn ${showInteractive ? 'active' : ''}`}
+                onClick={toggleInteractive}
+              >
+                Interaktywne
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="home-grid two">
+        <OcrPanel
+          title="EWYP"
+          viewMode={ewyp.viewMode}
+          onViewModeChange={(mode) => handleGlobalViewChange(mode)}
+          rawJson={ewyp.rawJson}
+          structuredData={ewyp.structuredResult ?? ewyp.ocrData?.result}
+          formEntries={ewyp.formEntries}
+          onFieldChange={(path, value) => updateField('ewyp', path, value)}
+          onJsonUpload={(file) => handleJsonUpload('ewyp', file)}
+          onPdfChange={(file) => handlePdfChange('ewyp', file)}
+          onRunOcr={() => handleOcr('ewyp')}
+          onLoadDemo={() => loadServerExample('ewyp')}
+          onClear={() => clearAll('ewyp')}
+          pdfUrl={ewyp.pdfUrl}
+          loading={ewyp.loading}
+          error={ewyp.error}
+          hasData={ewyp.hasData}
+          highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
+          diffPaths={diffPaths}
+          commonPaths={commonPaths}
+          hoveredPath={hoveredPath}
+          showDifferences={showDifferences}
+          showCommon={showCommon}
+          showInteractive={showInteractive}
+          ref={leftPanelRef}
+          panelId="ewyp"
+          onFieldHover={setHoveredPath}
+          onFieldFocus={setHoveredPath}
+        />
+
+        <div onMouseEnter={() => setRightPanelHover(true)} onMouseLeave={() => setRightPanelHover(false)}>
+          <OcrPanel
+            title="Wyjaśnienie"
+            viewMode={wyjasnienie.viewMode}
+            onViewModeChange={(mode) => handleGlobalViewChange(mode)}
+            rawJson={wyjasnienie.rawJson}
+            structuredData={wyjasnienie.structuredResult ?? wyjasnienie.ocrData?.result}
+            formEntries={wyjasnienie.formEntries}
+            onFieldChange={(path, value) => updateField('wyjasnienie', path, value)}
+            onJsonUpload={(file) => handleJsonUpload('wyjasnienie', file)}
+            onPdfChange={(file) => handlePdfChange('wyjasnienie', file)}
+            onRunOcr={() => handleOcr('wyjasnienie')}
+            onLoadDemo={() => loadServerExample('wyjasnienie')}
+            onClear={() => clearAll('wyjasnienie')}
+            pdfUrl={wyjasnienie.pdfUrl}
+            loading={wyjasnienie.loading}
+            error={wyjasnienie.error}
+            hasData={wyjasnienie.hasData}
+            highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
+            diffPaths={diffPaths}
+            commonPaths={commonPaths}
+            hoveredPath={hoveredPath}
+            showDifferences={showDifferences}
+            showCommon={showCommon}
+            showInteractive={showInteractive}
+            ref={rightPanelRef}
+            panelId="wyjasnienie"
+            onFieldHover={setHoveredPath}
+            onFieldFocus={setHoveredPath}
+          />
+        </div>
+      </div>
+
+      {showCompare && (globalView === 'form' || globalView === 'json') && (
+        <ConnectionLines
+          sourceRef={leftPanelRef}
+          targetRef={rightPanelRef}
+          activeMapping={activeMapping}
+          allMappings={similarityMappings}
+          diffPaths={diffPaths}
+          commonPaths={commonPaths}
+          hoveredPath={hoveredPath}
+          showDifferences={showDifferences}
+          showCommon={showCommon}
+          showInteractive={showInteractive}
+          mode="all"
         />
       )}
-
-      <OcrPanel
-        title="Wyjaśnienie"
-        description={wyjasnienie.hasData ? "Wgraj PDF lub użyj danych demo (schemat wyjaśnienie)" : undefined}
-        viewMode={wyjasnienie.viewMode}
-        onViewModeChange={wyjasnienie.setViewMode}
-        rawJson={wyjasnienie.rawJson}
-        formEntries={wyjasnienie.formEntries}
-        onFieldChange={wyjasnienie.updateField}
-        onJsonUpload={wyjasnienie.handleJsonUpload}
-        onPdfChange={wyjasnienie.handlePdfChange}
-        onRunOcr={wyjasnienie.handleOcr}
-        onLoadDemo={() => wyjasnienie.loadServerExample()}
-        onClear={wyjasnienie.clearAll}
-        pdfUrl={wyjasnienie.pdfUrl}
-        loading={wyjasnienie.loading}
-        error={wyjasnienie.error}
-        hasData={wyjasnienie.hasData}
-      />
     </div>
   )
 }

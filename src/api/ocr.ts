@@ -1,16 +1,7 @@
 import { apiConfig, fetchJson, postForm } from './client'
+import type { OcrResponse, ExampleResponse } from '@types/domain'
 
 export type OcrEndpoint = 'ocr' | 'ocr/ewyp' | 'ocr/wyjasnienie'
-
-export type OcrResponse = {
-  result?: unknown
-  pages_raw?: unknown
-  detail?: string
-}
-
-export type ExampleResponse = {
-  example: unknown
-}
 
 export async function sendOcrRequest(params: {
   endpoint: OcrEndpoint
