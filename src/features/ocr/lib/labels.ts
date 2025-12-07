@@ -67,6 +67,64 @@ function humanizeSegment(segment: string): string {
     .trim()
 }
 
+const aliases: Record<string, string> = {
+  // główne sekcje
+  szczegoly_wypadku: 'Szczegóły wypadku',
+  'szczegoly_wypadku.warunki_pracy_i_bhp': 'BHP',
+  'szczegoly_wypadku.adres_wypadku': 'Adres wypadku',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.maszyny': 'Maszyny',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.zabezpieczenia_bhp': 'Zabezpieczenia BHP',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.asekuracja_w_pracy': 'Asekuracja',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.przestrzeganie_procedur_bhp': 'Procedury BHP',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.przygotowanie_do_wykonywania_czynnosci': 'Przygotowanie do pracy',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.szkolenia_bhp': 'Szkolenia BHP',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.trzezwosc': 'Trzeźwość',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.czynnosci_wyjasniajace_przez_organy': 'Czynności organów',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.pierwsza_pomoc': 'Pierwsza pomoc',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.asekuracja_w_pracy.obowiazek_pracy_2_osoby': 'Praca 2 os.',
+  'szczegoly_wypadku.warunki_pracy_i_bhp.trzezwosc.trzezwosc_w_chwili_wypadku': 'Badanie trzeźwości',
+  'dane_poszkodowanego.adres_zamieszkania': 'Adres poszkodowanego',
+  'dane_poszkodowanego.dokument_tozsamosci': 'Dokument poszkodowanego',
+}
+
+function longestAlias(path: string): { label: string; rest: string[] } | null {
+  const segments = path.split('.')
+  for (let i = segments.length; i > 0; i--) {
+    const prefix = segments.slice(0, i).join('.')
+    if (aliases[prefix]) {
+      return { label: aliases[prefix], rest: segments.slice(i) }
+    }
+  }
+  return null
+}
+
+function truncateLabel(label: string, max = 40): string {
+  if (label.length <= max) return label
+  return `${label.slice(0, max - 1)}…`
+}
+
+export function formatLabelShort(path: string): string {
+  if (!path) return ''
+  if (overrides[path]) return overrides[path]
+
+  const aliasHit = longestAlias(path)
+  const segments = path.split('.')
+  let parts: string[] = []
+
+  if (aliasHit) {
+    parts.push(aliasHit.label)
+    // we bierzemy ostatni segment (lub dwa jeśli są), żeby nie było zbyt długo
+    const tail = aliasHit.rest.slice(-2)
+    parts = parts.concat(tail.map(humanizeSegment))
+  } else {
+    const tail = segments.slice(-2)
+    parts = tail.map(humanizeSegment)
+  }
+
+  const label = parts.join(' · ').trim()
+  return truncateLabel(label)
+}
+
 export function formatLabel(path: string): string {
   if (overrides[path]) return overrides[path]
   return path

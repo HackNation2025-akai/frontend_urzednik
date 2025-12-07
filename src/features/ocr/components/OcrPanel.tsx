@@ -2,7 +2,8 @@ import { forwardRef, useImperativeHandle, useRef } from 'react'
 import type { ViewMode } from '@stores/ocr'
 import { Alert } from '@components/Alert'
 import { JsonDiffViewer } from './JsonDiffViewer'
-import { formatLabel } from '../lib/labels'
+import { PdfViewer } from './PdfViewer'
+import { formatLabelShort } from '../lib/labels'
 
 type Props = {
   title: string
@@ -74,28 +75,18 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
           {title ? <p className="eyebrow">{title}</p> : null}
         </div>
         {hasData && (
-          <div className="toggle toggle-inline">
+        <div className="toggle toggle-inline">
             <button className="btn-ghost" type="button" onClick={onClear}>
               Wyczyść
             </button>
           </div>
-        )}
+          )}
       </div>
 
       {(viewMode === 'pdf' || !hasData) && (
         <div className="pdf-preview">
           {pdfUrl ? (
-            <>
-              <object data={pdfUrl} type="application/pdf" aria-label="Podgląd PDF" />
-              <div className="toggle toggle-inline">
-                <button className="btn-blue" type="button" onClick={onRunOcr} disabled={loading}>
-                  {loading ? 'Przetwarzanie…' : 'Uruchom OCR'}
-                </button>
-                <button className="btn-ghost" type="button" onClick={() => onPdfChange(null)} disabled={loading}>
-                  Usuń PDF
-                </button>
-              </div>
-            </>
+            <PdfViewer url={pdfUrl} busy={loading} onRunOcr={onRunOcr} onRemove={() => onPdfChange(null)} />
           ) : (
             <div className="empty-center">
               <label className="btn-ghost full">
@@ -161,7 +152,7 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
               data-field-id={path}
               className="field inline"
                 >
-                  <span className="label">{formatLabel(path)}</span>
+                  <span className="label">{formatLabelShort(path)}</span>
               <div className="field-input-wrapper">
                 <span
                   data-field-id={path}
@@ -173,7 +164,7 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
                         : ''
                   }`}
                 />
-                <input value={value} onChange={(e) => onFieldChange(path, e.target.value)} />
+                  <input value={value} onChange={(e) => onFieldChange(path, e.target.value)} />
               </div>
                 </label>
               ))}

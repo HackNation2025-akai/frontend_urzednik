@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { formatLabelShort } from '../lib/labels'
 
 type Props = {
   data: unknown
@@ -68,6 +69,7 @@ function JsonNode({
   const className = buildClassNames(path, diffPaths, commonPaths, hoveredPath, showDifferences, showCommon, showInteractive)
   const handleEnter = () => onPathHover?.(path)
   const handleLeave = () => onPathHover?.(null)
+  const labelText = label ? formatLabelShort(path ? `${path}.${label}` : label) : undefined
 
   if (Array.isArray(value)) {
     return (
@@ -80,7 +82,7 @@ function JsonNode({
         onMouseEnter={handleEnter}
         onMouseLeave={handleLeave}
       >
-        {label ? <span className="json-key">{label}: </span> : null}
+        {labelText ? <span className="json-key">{labelText}: </span> : null}
         <span className="json-brace">[</span>
         {value.length === 0 ? <span className="json-empty"> (puste)</span> : null}
         {value.map((item, idx) => {
@@ -128,7 +130,7 @@ function JsonNode({
                 : ''
           }`}
         />
-        {label ? <span className="json-key">{label}: </span> : null}
+        {labelText ? <span className="json-key">{labelText}: </span> : null}
         <span className="json-brace">{'{'}</span>
         {entries.length === 0 ? <span className="json-empty"> (puste)</span> : null}
         {entries.map(([key, val]) => {

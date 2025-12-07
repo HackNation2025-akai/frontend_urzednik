@@ -7,20 +7,20 @@
 }
 
 .alert--info {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: #e6eef6;
+  border-color: #b9c9df;
+  color: var(--navy);
 }
 
 .alert--error {
-  background: #fef2f2;
-  border-color: #fecdd3;
+  background: #fcebed;
+  border-color: #f3b7c3;
   color: var(--danger);
 }
 
 .alert--success {
-  background: #ecfdf3;
-  border-color: #bbf7d0;
-  color: #15803d;
+  background: #e7f4ec;
+  border-color: #c5e4cf;
+  color: var(--brand);
 }
 

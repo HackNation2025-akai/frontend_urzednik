@@ -1,15 +1,18 @@
 :root {
   --ink-900: #0f172a;
-  --surface-page: #f8fafc;
+  --surface-page: #f8f9fa; /* szare tło bloków */
   --surface-card: #ffffff;
   --border-subtle: #e2e8f0;
-  --brand: #22c55e;
-  --brand-strong: #16a34a;
-  --danger: #dc2626;
+  --brand: #007834; /* zielony */
+  --brand-strong: #006428; /* ciemniejszy zielony */
+  --danger: #c00418; /* czerwony */
+  --warn: #fab856; /* żółty */
+  --navy: #00416e; /* granatowy */
   --radius-lg: 0.75rem;
   --spacing-3: 0.75rem;
   --spacing-4: 1rem;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 17px;
   color: var(--ink-900);
   background-color: var(--surface-page);
   line-height: 1.6;

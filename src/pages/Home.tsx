@@ -3,10 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { shallow } from 'zustand/shallow'
 import { OcrPanel } from '@features/ocr/components/OcrPanel'
 import { ConnectionLines } from '@features/ocr/components/ConnectionLines'
+import { CardForm } from '@features/ocr/components/CardForm'
+import { cardApi } from '@api/card'
 import { useOcrStore } from '@stores/ocr'
 import { useCompareStore } from '@stores/compare'
 import { useSimilarityStore } from '@stores/similarity'
 import { useUiStore } from '@stores/ui'
+import { useCardStore } from '@stores/card'
 
 export function Home() {
   const ewyp = useOcrStore((s) => s.docs.ewyp, shallow)
@@ -126,6 +129,9 @@ export function Home() {
   }, [canCompare, ewyp.structuredResult, ewyp.ocrData, wyjasnienie.structuredResult, wyjasnienie.ocrData, similarityLoad])
 
   const [rightPanelHover, setRightPanelHover] = useState(false)
+  const [docMode, setDocMode] = useState<'zawiadomienie' | 'karta'>('zawiadomienie')
+  const prefillCard = useCardStore((s) => s.prefill)
+  const cardData = useCardStore((s) => s.data)
 
   useEffect(() => {
     if (!showInteractive) return
@@ -143,146 +149,210 @@ export function Home() {
   const leftPanelRef = useRef<HTMLElement | null>(null)
   const rightPanelRef = useRef<HTMLElement | null>(null)
 
+  // Prefill karty po przełączeniu na tryb karta, gdy są dane OCR
+  useEffect(() => {
+    if (docMode !== 'karta') return
+    if (!ewyp.formEntries.length && !wyjasnienie.formEntries.length) return
+    prefillCard({ ewypEntries: ewyp.formEntries, wyjasnienieEntries: wyjasnienie.formEntries })
+  }, [docMode, ewyp.formEntries, wyjasnienie.formEntries, prefillCard])
+
+  const [downloading, setDownloading] = useState(false)
+
+  const handleDownloadCard = async () => {
+    try {
+      setDownloading(true)
+      const blob = await cardApi.generatePdf(cardData)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'karta_wypadku.pdf'
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('Card PDF error', err)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
     <div className="home-shell" ref={containerRef}>
+      {/* Przełącznik dokumentu nad topbarem */}
       <div className="home-topbar card">
         <div className="topbar-content">
           <div className="global-view-toggle">
-            <span className="label">Widok danych:</span>
+            <span className="label">Dokument:</span>
             <div className="segmented">
               <button
                 type="button"
-                className={`segment ${globalView === 'form' ? 'active' : ''}`}
-                onClick={() => handleGlobalViewChange('form')}
+                className={`segment ${docMode === 'zawiadomienie' ? 'active' : ''}`}
+                onClick={() => setDocMode('zawiadomienie')}
               >
-                Formularz
+                Zawiadomienie
               </button>
               <button
                 type="button"
-                className={`segment ${globalView === 'json' ? 'active' : ''}`}
-                onClick={() => handleGlobalViewChange('json')}
+                className={`segment ${docMode === 'karta' ? 'active' : ''}`}
+                onClick={() => setDocMode('karta')}
               >
-                JSON
-              </button>
-              <button
-                type="button"
-                className={`segment ${globalView === 'pdf' ? 'active' : ''}`}
-                onClick={() => handleGlobalViewChange('pdf')}
-                disabled={!pdfAvailable}
-                title={pdfAvailable ? undefined : 'Brak PDF w jednym z paneli'}
-              >
-                PDF
-              </button>
-            </div>
-          </div>
-
-          <div className="global-view-toggle">
-            <span className="label">Podświetlenie:</span>
-            <div className="toggle">
-              <button
-                type="button"
-                className={`toggle-btn ${showDifferences ? 'active' : ''}`}
-                onClick={toggleDifferences}
-              >
-                Różnice
-              </button>
-              <button
-                type="button"
-                className={`toggle-btn ${showCommon ? 'active' : ''}`}
-                onClick={toggleCommon}
-              >
-                Wspólne
-              </button>
-              <button
-                type="button"
-                className={`toggle-btn ${showInteractive ? 'active' : ''}`}
-                onClick={toggleInteractive}
-              >
-                Interaktywne
+                Karta wypadku
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="home-grid two">
-        <OcrPanel
-          title="EWYP"
-          viewMode={ewyp.viewMode}
-          onViewModeChange={(mode) => handleGlobalViewChange(mode)}
-          rawJson={ewyp.rawJson}
-          structuredData={ewyp.structuredResult ?? ewyp.ocrData?.result}
-          formEntries={ewyp.formEntries}
-          onFieldChange={(path, value) => updateField('ewyp', path, value)}
-          onJsonUpload={(file) => handleJsonUpload('ewyp', file)}
-          onPdfChange={(file) => handlePdfChange('ewyp', file)}
-          onRunOcr={() => handleOcr('ewyp')}
-          onLoadDemo={() => loadServerExample('ewyp')}
-          onClear={() => clearAll('ewyp')}
-          pdfUrl={ewyp.pdfUrl}
-          loading={ewyp.loading}
-          error={ewyp.error}
-          hasData={ewyp.hasData}
-          highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
-          diffPaths={diffPaths}
-          commonPaths={commonPaths}
-          hoveredPath={hoveredPath}
-          showDifferences={showDifferences}
-          showCommon={showCommon}
-          showInteractive={showInteractive}
-          ref={leftPanelRef}
-          panelId="ewyp"
-          onFieldHover={setHoveredPath}
-          onFieldFocus={setHoveredPath}
-        />
+      {docMode === 'zawiadomienie' && (
+        <div className="home-topbar card">
+          <div className="topbar-content">
+            <div className="global-view-toggle">
+              <span className="label">Widok danych:</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`segment ${globalView === 'form' ? 'active' : ''}`}
+                  onClick={() => handleGlobalViewChange('form')}
+                >
+                  Formularz
+                </button>
+                <button
+                  type="button"
+                  className={`segment ${globalView === 'json' ? 'active' : ''}`}
+                  onClick={() => handleGlobalViewChange('json')}
+                >
+                  JSON
+                </button>
+                <button
+                  type="button"
+                  className={`segment ${globalView === 'pdf' ? 'active' : ''}`}
+                  onClick={() => handleGlobalViewChange('pdf')}
+                  disabled={!pdfAvailable}
+                  title={pdfAvailable ? undefined : 'Brak PDF w jednym z paneli'}
+                >
+                  PDF
+                </button>
+              </div>
+            </div>
 
-        <div onMouseEnter={() => setRightPanelHover(true)} onMouseLeave={() => setRightPanelHover(false)}>
-          <OcrPanel
-            title="Wyjaśnienie"
-            viewMode={wyjasnienie.viewMode}
-            onViewModeChange={(mode) => handleGlobalViewChange(mode)}
-            rawJson={wyjasnienie.rawJson}
-            structuredData={wyjasnienie.structuredResult ?? wyjasnienie.ocrData?.result}
-            formEntries={wyjasnienie.formEntries}
-            onFieldChange={(path, value) => updateField('wyjasnienie', path, value)}
-            onJsonUpload={(file) => handleJsonUpload('wyjasnienie', file)}
-            onPdfChange={(file) => handlePdfChange('wyjasnienie', file)}
-            onRunOcr={() => handleOcr('wyjasnienie')}
-            onLoadDemo={() => loadServerExample('wyjasnienie')}
-            onClear={() => clearAll('wyjasnienie')}
-            pdfUrl={wyjasnienie.pdfUrl}
-            loading={wyjasnienie.loading}
-            error={wyjasnienie.error}
-            hasData={wyjasnienie.hasData}
-            highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
-            diffPaths={diffPaths}
-            commonPaths={commonPaths}
-            hoveredPath={hoveredPath}
-            showDifferences={showDifferences}
-            showCommon={showCommon}
-            showInteractive={showInteractive}
-            ref={rightPanelRef}
-            panelId="wyjasnienie"
-            onFieldHover={setHoveredPath}
-            onFieldFocus={setHoveredPath}
-          />
+            <div className="global-view-toggle">
+              <span className="label">Podświetlenie:</span>
+              <div className="toggle">
+                <button
+                  type="button"
+                  className={`toggle-btn ${showDifferences ? 'active' : ''}`}
+                  onClick={toggleDifferences}
+                >
+                  Różnice
+                </button>
+                <button
+                  type="button"
+                  className={`toggle-btn ${showCommon ? 'active' : ''}`}
+                  onClick={toggleCommon}
+                >
+                  Wspólne
+                </button>
+                <button
+                  type="button"
+                  className={`toggle-btn ${showInteractive ? 'active' : ''}`}
+                  onClick={toggleInteractive}
+                >
+                  Interaktywne
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
-      {showCompare && (globalView === 'form' || globalView === 'json') && (
-        <ConnectionLines
-          sourceRef={leftPanelRef}
-          targetRef={rightPanelRef}
-          activeMapping={activeMapping}
-          allMappings={similarityMappings}
-          diffPaths={diffPaths}
-          commonPaths={commonPaths}
-          hoveredPath={hoveredPath}
-          showDifferences={showDifferences}
-          showCommon={showCommon}
-          showInteractive={showInteractive}
-          mode="all"
+      {docMode === 'karta' && (
+        <CardForm
+          onDownload={handleDownloadCard}
+          downloading={downloading}
         />
+      )}
+
+      {docMode === 'zawiadomienie' && (
+        <>
+          <div className="home-grid two">
+            <OcrPanel
+              title="EWYP"
+              viewMode={ewyp.viewMode}
+              onViewModeChange={(mode) => handleGlobalViewChange(mode)}
+              rawJson={ewyp.rawJson}
+              structuredData={ewyp.structuredResult ?? ewyp.ocrData?.result}
+              formEntries={ewyp.formEntries}
+              onFieldChange={(path, value) => updateField('ewyp', path, value)}
+              onJsonUpload={(file) => handleJsonUpload('ewyp', file)}
+              onPdfChange={(file) => handlePdfChange('ewyp', file)}
+              onRunOcr={() => handleOcr('ewyp')}
+              onLoadDemo={() => loadServerExample('ewyp')}
+              onClear={() => clearAll('ewyp')}
+              pdfUrl={ewyp.pdfUrl}
+              loading={ewyp.loading}
+              error={ewyp.error}
+              hasData={ewyp.hasData}
+              highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
+              diffPaths={diffPaths}
+              commonPaths={commonPaths}
+              hoveredPath={hoveredPath}
+              showDifferences={showDifferences}
+              showCommon={showCommon}
+              showInteractive={showInteractive}
+              ref={leftPanelRef}
+              panelId="ewyp"
+              onFieldHover={setHoveredPath}
+              onFieldFocus={setHoveredPath}
+            />
+
+            <div onMouseEnter={() => setRightPanelHover(true)} onMouseLeave={() => setRightPanelHover(false)}>
+              <OcrPanel
+                title="Wyjaśnienie"
+                viewMode={wyjasnienie.viewMode}
+                onViewModeChange={(mode) => handleGlobalViewChange(mode)}
+                rawJson={wyjasnienie.rawJson}
+                structuredData={wyjasnienie.structuredResult ?? wyjasnienie.ocrData?.result}
+                formEntries={wyjasnienie.formEntries}
+                onFieldChange={(path, value) => updateField('wyjasnienie', path, value)}
+                onJsonUpload={(file) => handleJsonUpload('wyjasnienie', file)}
+                onPdfChange={(file) => handlePdfChange('wyjasnienie', file)}
+                onRunOcr={() => handleOcr('wyjasnienie')}
+                onLoadDemo={() => loadServerExample('wyjasnienie')}
+                onClear={() => clearAll('wyjasnienie')}
+                pdfUrl={wyjasnienie.pdfUrl}
+                loading={wyjasnienie.loading}
+                error={wyjasnienie.error}
+                hasData={wyjasnienie.hasData}
+                highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
+                diffPaths={diffPaths}
+                commonPaths={commonPaths}
+                hoveredPath={hoveredPath}
+                showDifferences={showDifferences}
+                showCommon={showCommon}
+                showInteractive={showInteractive}
+                ref={rightPanelRef}
+                panelId="wyjasnienie"
+                onFieldHover={setHoveredPath}
+                onFieldFocus={setHoveredPath}
+              />
+            </div>
+          </div>
+
+          {showCompare && (globalView === 'form' || globalView === 'json') && (
+            <ConnectionLines
+              sourceRef={leftPanelRef}
+              targetRef={rightPanelRef}
+              activeMapping={activeMapping}
+              allMappings={similarityMappings}
+              diffPaths={diffPaths}
+              commonPaths={commonPaths}
+              hoveredPath={hoveredPath}
+              showDifferences={showDifferences}
+              showCommon={showCommon}
+              showInteractive={showInteractive}
+              mode="all"
+            />
+          )}
+        </>
       )}
     </div>
   )
