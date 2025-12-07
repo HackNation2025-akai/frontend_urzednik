@@ -144,8 +144,8 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
           ) : null}
         </div>
       ) : viewMode === 'form' ? (
-        <div className="form-view">
-          {formEntries.length > 0 ? (
+        formEntries.length > 0 ? (
+          <div className="form-view">
             <div className="grid-fields">
               {formEntries.map(([path, value]) => (
                 <label
@@ -156,28 +156,36 @@ export const OcrPanel = forwardRef<HTMLElement, Props>(function OcrPanel(
                   onMouseLeave={() => onFieldHover?.(null)}
                   onFocus={() => onFieldFocus?.(path)}
                   onBlur={() => onFieldFocus?.(null)}
-              data-field-id={path}
-              className="field inline"
+                  data-field-id={path}
+                  className="field inline"
                 >
                   <span className="label">{formatLabelShort(path)}</span>
-              <div className="field-input-wrapper">
-                <span
-                  data-field-id={path}
-                  className={`anchor-point ${panelId === 'ewyp' ? 'right' : 'left'} ${
-                    showInteractive && hoveredPath === path ? 'hover' : showDifferences && diffPaths?.has(path)
-                      ? 'diff'
-                      : showCommon && commonPaths?.has(path)
-                        ? 'match'
-                        : ''
-                  }`}
-                />
-                  <input value={value} onChange={(e) => onFieldChange(path, e.target.value)} />
-              </div>
+                  <div className="field-input-wrapper">
+                    <span
+                      data-field-id={path}
+                      className={`anchor-point ${panelId === 'ewyp' ? 'right' : 'left'} ${
+                        showInteractive && hoveredPath === path
+                          ? 'hover'
+                          : showDifferences && diffPaths?.has(path)
+                            ? 'diff'
+                            : showCommon && commonPaths?.has(path)
+                              ? 'match'
+                              : ''
+                      }`}
+                    />
+                    <input value={value} onChange={(e) => onFieldChange(path, e.target.value)} />
+                  </div>
                 </label>
               ))}
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : pdfUrl ? (
+          <div className="pdf-preview">
+            <PdfViewer url={pdfUrl} busy={loading} onRunOcr={onRunOcr} onRemove={() => onPdfChange(null)} />
+          </div>
+        ) : (
+          <Alert variant="info">Brak danych formularza — uruchom OCR lub wgraj JSON.</Alert>
+        )
       ) : (
         <div className="form-view">
           {pdfUrl ? null : <Alert variant="info">Brak PDF – przełącz na Formularz/JSON.</Alert>}

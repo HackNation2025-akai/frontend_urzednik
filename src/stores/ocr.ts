@@ -71,7 +71,7 @@ const emptyDocState: OcrDocState = {
   formEntries: [],
   structuredResult: null,
   ocrData: null,
-  viewMode: 'form',
+  viewMode: 'json',
   hasData: false,
 }
 

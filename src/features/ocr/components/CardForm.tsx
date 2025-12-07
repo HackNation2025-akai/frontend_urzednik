@@ -341,16 +341,16 @@ export function CardForm({ onDownload, downloading }: Props) {
 
     return (
       <label className={`card-field ${status ? `validate-${status}` : ''}`}>
-        <span className="label">{label}</span>
-        <input
+      <span className="label">{label}</span>
+      <input
           className={status ? `validate-${status}` : undefined}
-          value={data[key] ?? ''}
-          placeholder={placeholder}
-          onChange={(e) => setField(key, e.target.value)}
-        />
+        value={data[key] ?? ''}
+        placeholder={placeholder}
+        onChange={(e) => setField(key, e.target.value)}
+      />
         {message ? <p className={`validation-hint ${status}`}>{message}</p> : null}
-      </label>
-    )
+    </label>
+  )
   }
 
   return (

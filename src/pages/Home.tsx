@@ -273,86 +273,86 @@ export function Home() {
 
       {docMode === 'zawiadomienie' && (
         <>
-          <div className="home-grid two">
-            <OcrPanel
-              title="EWYP"
-              viewMode={ewyp.viewMode}
-              onViewModeChange={(mode) => handleGlobalViewChange(mode)}
-              rawJson={ewyp.rawJson}
-              structuredData={ewyp.structuredResult ?? ewyp.ocrData?.result}
-              formEntries={ewyp.formEntries}
-              onFieldChange={(path, value) => updateField('ewyp', path, value)}
-              onJsonUpload={(file) => handleJsonUpload('ewyp', file)}
-              onPdfChange={(file) => handlePdfChange('ewyp', file)}
-              onRunOcr={() => handleOcr('ewyp')}
-              onLoadDemo={() => loadServerExample('ewyp')}
-              onClear={() => clearAll('ewyp')}
-              pdfUrl={ewyp.pdfUrl}
-              loading={ewyp.loading}
+      <div className="home-grid two">
+        <OcrPanel
+          title="EWYP"
+          viewMode={ewyp.viewMode}
+          onViewModeChange={(mode) => handleGlobalViewChange(mode)}
+          rawJson={ewyp.rawJson}
+          structuredData={ewyp.structuredResult ?? ewyp.ocrData?.result}
+          formEntries={ewyp.formEntries}
+          onFieldChange={(path, value) => updateField('ewyp', path, value)}
+          onJsonUpload={(file) => handleJsonUpload('ewyp', file)}
+          onPdfChange={(file) => handlePdfChange('ewyp', file)}
+          onRunOcr={() => handleOcr('ewyp')}
+          onLoadDemo={() => loadServerExample('ewyp')}
+          onClear={() => clearAll('ewyp')}
+          pdfUrl={ewyp.pdfUrl}
+          loading={ewyp.loading}
           progress={ewyp.progress}
-              error={ewyp.error}
-              hasData={ewyp.hasData}
-              highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
-              diffPaths={diffPaths}
-              commonPaths={commonPaths}
-              hoveredPath={hoveredPath}
-              showDifferences={showDifferences}
-              showCommon={showCommon}
-              showInteractive={showInteractive}
-              ref={leftPanelRef}
-              panelId="ewyp"
-              onFieldHover={setHoveredPath}
-              onFieldFocus={setHoveredPath}
-            />
+          error={ewyp.error}
+          hasData={ewyp.hasData}
+          highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
+          diffPaths={diffPaths}
+          commonPaths={commonPaths}
+          hoveredPath={hoveredPath}
+          showDifferences={showDifferences}
+          showCommon={showCommon}
+          showInteractive={showInteractive}
+          ref={leftPanelRef}
+          panelId="ewyp"
+          onFieldHover={setHoveredPath}
+          onFieldFocus={setHoveredPath}
+        />
 
-            <div onMouseEnter={() => setRightPanelHover(true)} onMouseLeave={() => setRightPanelHover(false)}>
-              <OcrPanel
-                title="Wyjaśnienie"
-                viewMode={wyjasnienie.viewMode}
-                onViewModeChange={(mode) => handleGlobalViewChange(mode)}
-                rawJson={wyjasnienie.rawJson}
-                structuredData={wyjasnienie.structuredResult ?? wyjasnienie.ocrData?.result}
-                formEntries={wyjasnienie.formEntries}
-                onFieldChange={(path, value) => updateField('wyjasnienie', path, value)}
-                onJsonUpload={(file) => handleJsonUpload('wyjasnienie', file)}
-                onPdfChange={(file) => handlePdfChange('wyjasnienie', file)}
-                onRunOcr={() => handleOcr('wyjasnienie')}
-                onLoadDemo={() => loadServerExample('wyjasnienie')}
-                onClear={() => clearAll('wyjasnienie')}
-                pdfUrl={wyjasnienie.pdfUrl}
-                loading={wyjasnienie.loading}
+        <div onMouseEnter={() => setRightPanelHover(true)} onMouseLeave={() => setRightPanelHover(false)}>
+        <OcrPanel
+          title="Wyjaśnienie"
+          viewMode={wyjasnienie.viewMode}
+          onViewModeChange={(mode) => handleGlobalViewChange(mode)}
+          rawJson={wyjasnienie.rawJson}
+            structuredData={wyjasnienie.structuredResult ?? wyjasnienie.ocrData?.result}
+          formEntries={wyjasnienie.formEntries}
+          onFieldChange={(path, value) => updateField('wyjasnienie', path, value)}
+          onJsonUpload={(file) => handleJsonUpload('wyjasnienie', file)}
+          onPdfChange={(file) => handlePdfChange('wyjasnienie', file)}
+          onRunOcr={() => handleOcr('wyjasnienie')}
+          onLoadDemo={() => loadServerExample('wyjasnienie')}
+          onClear={() => clearAll('wyjasnienie')}
+          pdfUrl={wyjasnienie.pdfUrl}
+          loading={wyjasnienie.loading}
           progress={wyjasnienie.progress}
-                error={wyjasnienie.error}
-                hasData={wyjasnienie.hasData}
-                highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
-                diffPaths={diffPaths}
-                commonPaths={commonPaths}
-                hoveredPath={hoveredPath}
-                showDifferences={showDifferences}
-                showCommon={showCommon}
-                showInteractive={showInteractive}
-                ref={rightPanelRef}
-                panelId="wyjasnienie"
-                onFieldHover={setHoveredPath}
-                onFieldFocus={setHoveredPath}
-              />
-            </div>
-          </div>
+          error={wyjasnienie.error}
+          hasData={wyjasnienie.hasData}
+          highlightedPaths={highlightedPaths.length ? highlightedPaths : compareHighlight}
+            diffPaths={diffPaths}
+            commonPaths={commonPaths}
+            hoveredPath={hoveredPath}
+            showDifferences={showDifferences}
+            showCommon={showCommon}
+            showInteractive={showInteractive}
+          ref={rightPanelRef}
+          panelId="wyjasnienie"
+          onFieldHover={setHoveredPath}
+          onFieldFocus={setHoveredPath}
+        />
+        </div>
+      </div>
 
-          {showCompare && (globalView === 'form' || globalView === 'json') && (
-            <ConnectionLines
-              sourceRef={leftPanelRef}
-              targetRef={rightPanelRef}
-              activeMapping={activeMapping}
-              allMappings={similarityMappings}
-              diffPaths={diffPaths}
-              commonPaths={commonPaths}
-              hoveredPath={hoveredPath}
-              showDifferences={showDifferences}
-              showCommon={showCommon}
-              showInteractive={showInteractive}
-              mode="all"
-            />
+      {showCompare && (globalView === 'form' || globalView === 'json') && (
+        <ConnectionLines
+          sourceRef={leftPanelRef}
+          targetRef={rightPanelRef}
+          activeMapping={activeMapping}
+          allMappings={similarityMappings}
+          diffPaths={diffPaths}
+          commonPaths={commonPaths}
+          hoveredPath={hoveredPath}
+          showDifferences={showDifferences}
+          showCommon={showCommon}
+          showInteractive={showInteractive}
+          mode="all"
+        />
           )}
         </>
       )}
